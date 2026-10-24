@@ -96,3 +96,28 @@ export function sourceClass(source: string) {
 export const SERPER_RESULTS_PER_CALL = 10;
 export const CONFIRM_CREDIT_THRESHOLD = 50;
 export const ENRICH_BATCH_SIZE = 5;
+
+export type QualifyStatus = Enums<"qualify_status">;
+export type OutreachChannel = Enums<"outreach_channel">;
+
+export const QUALIFY_LABEL: Record<QualifyStatus, string> = {
+  pending: "Not scored",
+  processing: "Scoring",
+  qualified: "Qualified",
+  maybe: "Maybe",
+  rejected: "Rejected",
+};
+
+export const CHANNEL_LABEL: Record<OutreachChannel, string> = {
+  email: "Email",
+  whatsapp: "WhatsApp",
+  dm: "Social DM",
+};
+
+export const EMAIL_QUALITY_LABEL: Record<string, string> = {
+  personal: "Named person",
+  role: "Generic inbox (info@)",
+  no_mx: "Domain cannot receive mail",
+  none: "No email",
+  unknown: "Not checked",
+};

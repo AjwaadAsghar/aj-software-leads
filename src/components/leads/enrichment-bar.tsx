@@ -15,7 +15,7 @@ type Counts = Record<"pending" | "processing" | "enriched" | "failed" | "skipped
  * (one small batch per call) while pending leads remain, with a progress bar.
  * The Vercel cron job picks up anything left when the tab is closed.
  */
-export function EnrichmentBar({ autoStart, onProgress, compact }: { autoStart?: boolean; onProgress?: () => void; compact?: boolean }) {
+export function EnrichmentBar({ autoStart, onProgress, onDone, compact }: { autoStart?: boolean; onProgress?: () => void; onDone?: () => void; compact?: boolean }) {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +23,8 @@ export function EnrichmentBar({ autoStart, onProgress, compact }: { autoStart?: 
   const stopRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   const refresh = useCallback(async () => {
     try {
@@ -65,11 +67,13 @@ export function EnrichmentBar({ autoStart, onProgress, compact }: { autoStart?: 
     setRunning(false);
     onProgressRef.current?.();
     await refresh();
+    onDoneRef.current?.();
   }, [counts, refresh]);
 
   useEffect(() => {
     refresh().then((c) => {
       if (autoStart && c && c.pending > 0) run();
+      else if (autoStart) onDoneRef.current?.();
     });
     return () => {
       stopRef.current = true;

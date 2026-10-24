@@ -4,7 +4,7 @@ import type { Socials } from "./constants";
 /** A lead as returned by the API (no full text search column). */
 export type Lead = Omit<
   Tables<"leads">,
-  "fts" | "enrichment_attempts" | "enrichment_started_at" | "enriched_at" | "socials"
+  "fts" | "enrichment_attempts" | "enrichment_started_at" | "enriched_at" | "socials" | "site_text" | "qualify_attempts" | "qualify_started_at" | "qualified_at"
 > & { socials: Socials };
 
 export type Activity = Tables<"activities">;
@@ -22,6 +22,9 @@ export interface LeadFilters {
   sources?: string[];
   lists?: string[];
   enrichment?: string[];
+  qualify?: string[];
+  score_min?: number;
+  dnc?: boolean;
   has_email?: boolean;
   has_phone?: boolean;
   has_whatsapp?: boolean;
@@ -44,6 +47,8 @@ export interface Facets {
   statuses: FacetValue[];
   kinds: FacetValue[];
   enrichment: FacetValue[];
+  qualify: FacetValue[];
+  dnc: number;
   locations: FacetValue[];
   types: FacetValue[];
   sources: FacetValue[];

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/overlays";
 import { Badge, Card, Checkbox, Input, Label, NativeSelect, Progress, Skeleton } from "@/components/ui/primitives";
 import { EnrichmentBar } from "@/components/leads/enrichment-bar";
+import { QualifyBar } from "@/components/leads/qualify-bar";
 import { EmptyState, ErrorState } from "@/components/leads/lead-bits";
 import { api, ApiError } from "@/lib/client-api";
 import { CONFIRM_CREDIT_THRESHOLD, DEFAULT_TARGET_TYPES, sourceLabel } from "@/lib/constants";
@@ -66,6 +67,7 @@ export function SearchView() {
   const [tasks, setTasks] = useState<TaskState[]>([]);
   const [searchId, setSearchId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const [enrichDone, setEnrichDone] = useState(false);
   const [history, setHistory] = useState<SearchRow[] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const stopRef = useRef(false);
@@ -188,6 +190,7 @@ export function SearchView() {
 
     setRunning(true);
     setFinished(false);
+    setEnrichDone(false);
     stopRef.current = false;
     try {
       const r = await api<{ search: SearchRow; tasks: PlannedTask[] }>("/api/search", { body: body(confirmed) });
@@ -430,8 +433,16 @@ export function SearchView() {
             <Progress className="mt-3" value={(totals.done / tasks.length) * 100} />
             {finished && totals.new > 0 && (
               <div className="mt-3 rounded-md border bg-muted/30 p-2.5">
-                <p className="mb-1.5 text-xs font-medium">Website enrichment</p>
-                <EnrichmentBar autoStart />
+                <p className="mb-1.5 text-xs font-medium">Website enrichment, then qualification</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <EnrichmentBar autoStart onDone={() => setEnrichDone(true)} />
+                  {enrichDone && <QualifyBar autoStart />}
+                  {enrichDone && (
+                    <Link href="/outreach" className="text-xs text-primary hover:underline">
+                      Open Outreach
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
             <ul className="mt-3 divide-y rounded-md border">

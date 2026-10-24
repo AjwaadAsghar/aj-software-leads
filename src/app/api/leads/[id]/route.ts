@@ -42,6 +42,8 @@ const Patch = z.object({
   status: z.enum(["new", "contacted", "replied", "demo_booked", "trial", "won", "lost"]).optional(),
   notes: z.string().max(20000).nullable().optional(),
   next_follow_up: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  do_not_contact: z.boolean().optional(),
+  dnc_reason: z.string().max(300).nullable().optional(),
 });
 
 export const PATCH = route(async (req: Request, { params }: Ctx) => {
@@ -49,14 +51,14 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   const { supabase } = await requireUser();
   const body = await parseJson(req, Patch);
 
-  const current = check(await supabase.from("leads").select("status, socials, phone_normalized").eq("id", id).maybeSingle());
+  const current = check(await supabase.from("leads").select("status, socials, phone_normalized, whatsapp, emails, domain, do_not_contact").eq("id", id).maybeSingle());
   if (!current) throw new HttpError(404, "Lead not found");
 
   const { data: settings } = await supabase.from("settings").select("default_country_code").eq("id", 1).maybeSingle();
   const cc = settings?.default_country_code || "971";
 
   const update: TablesUpdate<"leads"> = {};
-  for (const key of ["name", "kind", "type", "location", "address", "bio", "status", "notes", "next_follow_up"] as const) {
+  for (const key of ["name", "kind", "type", "location", "address", "bio", "status", "notes", "next_follow_up", "do_not_contact", "dnc_reason"] as const) {
     if (body[key] !== undefined) (update as Record<string, unknown>)[key] = body[key] === "" ? null : body[key];
   }
   if (body.phone !== undefined) {
@@ -72,7 +74,10 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (body.website !== undefined) {
     update.website = body.website ? normalizeWebsite(body.website) : null;
     update.domain = body.website ? normalizeDomain(body.website) : null;
-    if (update.website && update.domain) update.enrichment_status = "pending";
+    if (update.website && update.domain) {
+      update.enrichment_status = "pending";
+      update.qualify_status = "pending";
+    }
   }
   if (body.socials !== undefined) {
     const socials = { ...((current.socials as Record<string, string>) ?? {}) };
@@ -91,6 +96,18 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (error) {
     if (error.code === "23505") throw new HttpError(409, "Another lead already has that website or social profile.");
     throw new HttpError(500, error.message);
+  }
+
+  // Do not contact: also suppress every identity, so the business stays blocked if it is found again
+  if (body.do_not_contact === true && !current.do_not_contact) {
+    const reason = body.dnc_reason ?? "Do not contact";
+    const rows = [
+      ...data.emails.map((value) => ({ kind: "email", value, reason })),
+      ...(data.domain ? [{ kind: "domain", value: data.domain, reason }] : []),
+      ...[data.phone_normalized, data.whatsapp].filter((v): v is string => !!v).map((value) => ({ kind: "phone", value, reason })),
+    ];
+    if (rows.length) await supabase.from("suppressions").upsert(rows, { onConflict: "kind,value", ignoreDuplicates: true });
+    await supabase.from("activities").insert({ lead_id: id, kind: "note", text: `Marked do not contact: ${reason}` });
   }
 
   if (body.status && body.status !== current.status) {

@@ -148,3 +148,18 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     </div>
   );
 }
+
+/** 0 to 100 fit score from qualification, colored by verdict. */
+export function ScoreBadge({ score, status, reason }: { score: number | null; status: string; reason?: string | null }) {
+  if (status === "pending" || status === "processing" || score === null) {
+    return <span className="text-[11px] text-muted-foreground/60">{status === "processing" ? "Scoring..." : "-"}</span>;
+  }
+  const cls =
+    status === "qualified"
+      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+      : status === "maybe"
+        ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+        : "border-zinc-500/30 bg-zinc-500/10 text-zinc-400";
+  const badge = <Badge className={cn("tabular", cls)}>{score}</Badge>;
+  return reason ? <Tooltip content={reason}>{badge}</Tooltip> : badge;
+}

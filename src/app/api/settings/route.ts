@@ -26,11 +26,25 @@ const Body = z.object({
   }),
   serper_gl: z.string().trim().toLowerCase().regex(/^[a-z]{2}$/, "Use a 2 letter country code like ae"),
   default_country_code: z.string().trim().regex(/^\d{1,4}$/, "Use digits only, like 971"),
+  icp_text: z.string().max(5000),
+  qualify_threshold: z.number().int().min(0).max(100),
+  maybe_threshold: z.number().int().min(0).max(100),
+  email_daily_cap: z.number().int().min(0).max(2000),
+  whatsapp_daily_cap: z.number().int().min(0).max(2000),
+  dm_daily_cap: z.number().int().min(0).max(2000),
+  followup_days: z.array(z.number().int().min(1).max(60)).max(4),
+  unsubscribe_line: z.string().max(500),
+  target_locations: z.array(z.string().trim().min(1).max(120)).max(50),
 });
 
 export const PUT = route(async (req: Request) => {
   const { supabase } = await requireUser();
   const body = await parseJson(req, Body);
+  if (body.maybe_threshold > body.qualify_threshold) {
+    return NextResponse.json({ error: "The maybe threshold must be lower than the qualified threshold" }, { status: 400 });
+  }
+  // Follow up days must increase (days after the first message)
+  body.followup_days = [...new Set(body.followup_days)].sort((a, b) => a - b);
   check(
     await supabase
       .from("settings")

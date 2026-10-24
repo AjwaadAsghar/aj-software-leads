@@ -23,6 +23,7 @@ A lead generation CRM for selling an LMS to tuition academies, coaching centers 
      1. `20261003000001_schema.sql` (tables, enums, indexes, unique constraints)
      2. `20261003000002_functions.sql` (merge/dedupe, enrichment queue, filters, facet counts, dashboard)
      3. `20261003000003_rls_and_seed.sql` (Row Level Security, default settings, the four UAE directories)
+     4. `20261025000004_qualification_outreach.sql` (lead scoring, do not contact list, outreach queue and follow ups)
    - **CLI:**
      ```bash
      supabase login
@@ -142,6 +143,18 @@ A search is split into small tasks (one source and one type each). The browser r
 - Every Serper response is cached in `serper_cache`, keyed by a hash of endpoint plus query, so the same query never costs credits twice.
 - 10 results per call by default (1 credit). The depth selector goes deeper per search.
 - The Search page shows the estimated credits before running (cached queries counted as free), each search records credits used, the dashboard shows the remaining Serper balance, and any search estimated above 50 credits needs confirmation. The server enforces this too.
+
+### Qualification and outreach
+
+Only qualified leads are ever messaged.
+
+1. **Qualify.** After enrichment, Claude Haiku scores each lead 0 to 100 against the ideal customer profile in Settings. Hard rules then cap the score: schools, universities, directories, articles and unrelated businesses are rejected, large chains and leads that already use an LMS are capped, and leads with no way to contact them are rejected. Each lead also gets its best email picked (named person over info@, and domains that cannot receive mail are dropped).
+2. **Ready.** The Outreach page lists qualified leads that are still New, not marked do not contact, not on the suppression list, inside your target locations, and not already queued.
+3. **Drafts.** Claude writes one message per lead on the best channel (WhatsApp first, then email, then social DM). You edit, approve, skip, or mark do not contact. Nothing is sent without approval.
+4. **Send.** Approved messages open in your own WhatsApp, mail app or the social profile. Clicking logs the activity, moves the lead to Contacted, and schedules follow ups (default 3 and 7 days after the first message). Daily caps per channel are enforced.
+5. **Follow ups.** Due follow ups get drafted and reviewed the same way. Every open item is cancelled automatically when a lead moves to Replied, Demo Booked, Trial, Won or Lost, or is marked do not contact.
+
+Marking a lead do not contact also adds its emails, domain and phones to the suppression list, so the business stays blocked if a later search finds it again. Gmail sending is not connected yet; you send from your own apps.
 
 ### AI message drafts
 

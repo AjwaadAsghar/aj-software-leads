@@ -29,6 +29,8 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("delete"), ids: z.array(z.string().uuid()).min(1).max(1000) }),
   z.object({ action: z.literal("re_enrich"), ids: z.array(z.string().uuid()).min(1).max(1000) }),
+  z.object({ action: z.literal("re_qualify"), ids: z.array(z.string().uuid()).min(1).max(1000) }),
+  z.object({ action: z.literal("dnc"), ids: z.array(z.string().uuid()).min(1).max(1000), reason: z.string().max(300).optional() }),
 ]);
 
 export const POST = route(async (req: Request) => {
@@ -78,6 +80,22 @@ export const POST = route(async (req: Request) => {
     case "delete": {
       check(await supabase.from("leads").delete().in("id", body.ids));
       return NextResponse.json({ deleted: body.ids.length });
+    }
+    case "re_qualify": {
+      check(await supabase.from("leads").update({ qualify_status: "pending", qualify_attempts: 0 }).in("id", body.ids));
+      return NextResponse.json({ updated: body.ids.length });
+    }
+    case "dnc": {
+      const reason = body.reason ?? "Do not contact";
+      const leads = check(await supabase.from("leads").select("id, emails, domain, phone_normalized, whatsapp").in("id", body.ids)) ?? [];
+      check(await supabase.from("leads").update({ do_not_contact: true, dnc_reason: reason }).in("id", body.ids));
+      const rows = leads.flatMap((l) => [
+        ...l.emails.map((value) => ({ kind: "email", value, reason })),
+        ...(l.domain ? [{ kind: "domain", value: l.domain, reason }] : []),
+        ...[l.phone_normalized, l.whatsapp].filter((v): v is string => !!v).map((value) => ({ kind: "phone", value, reason })),
+      ]);
+      if (rows.length) check(await supabase.from("suppressions").upsert(rows, { onConflict: "kind,value", ignoreDuplicates: true }));
+      return NextResponse.json({ updated: body.ids.length });
     }
     case "re_enrich": {
       check(

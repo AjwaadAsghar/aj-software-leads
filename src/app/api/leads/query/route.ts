@@ -8,7 +8,7 @@ import type { Json } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 const SORTABLE = new Set([
-  "name", "type", "location", "status", "rating", "review_count", "created_at", "updated_at", "last_activity_at", "next_follow_up",
+  "name", "type", "location", "status", "rating", "review_count", "created_at", "updated_at", "last_activity_at", "next_follow_up", "qualify_score",
 ]);
 
 const Body = z.object({

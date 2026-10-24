@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { Checkbox, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Label } from "@/components/ui/primitives";
-import { ENRICHMENT_LABEL, STATUS_LABEL, sourceLabel, type EnrichmentStatus, type LeadStatus } from "@/lib/constants";
+import { ENRICHMENT_LABEL, QUALIFY_LABEL, STATUS_LABEL, sourceLabel, type EnrichmentStatus, type LeadStatus, type QualifyStatus } from "@/lib/constants";
 import type { Facets, FacetValue, LeadFilters, LeadList } from "@/lib/lead-types";
 import { addDaysISO, cn, formatNumber, todayISO } from "@/lib/utils";
 
-type ArrayKey = "locations" | "types" | "statuses" | "kinds" | "sources" | "lists" | "enrichment";
+type ArrayKey = "locations" | "types" | "statuses" | "kinds" | "sources" | "lists" | "enrichment" | "qualify";
 type BoolKey = "has_email" | "has_phone" | "has_whatsapp" | "has_social";
 
 function Group({
@@ -130,6 +130,41 @@ export function FilterPanel({
       </Group>
       <Group title="Source" count={filters.sources?.length} onClear={() => clear("sources")}>
         <CheckList values={f?.sources ?? []} selected={filters.sources ?? []} onToggle={(v) => toggle("sources", v)} label={sourceLabel} />
+      </Group>
+      <Group
+        title="Qualification"
+        count={(filters.qualify?.length ?? 0) + (filters.score_min !== undefined ? 1 : 0) + (filters.dnc !== undefined ? 1 : 0)}
+        defaultOpen
+        onClear={() => clear("qualify", "score_min", "dnc")}
+      >
+        <CheckList
+          values={f?.qualify ?? []}
+          selected={filters.qualify ?? []}
+          onToggle={(v) => toggle("qualify", v)}
+          label={(v) => QUALIFY_LABEL[v as QualifyStatus] ?? v}
+        />
+        <div className="mt-2 flex items-center gap-2">
+          <span className="text-[11px] text-muted-foreground">Min score</span>
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            placeholder="0"
+            className="h-7 w-16 text-xs"
+            value={filters.score_min ?? ""}
+            onChange={(e) => onChange({ ...filters, score_min: e.target.value === "" ? undefined : Number(e.target.value) })}
+          />
+          {[50, 70, 85].map((s) => (
+            <button key={s} className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-accent cursor-pointer" onClick={() => onChange({ ...filters, score_min: s })}>
+              {s}+
+            </button>
+          ))}
+        </div>
+        <Label className="mt-2 flex h-6 cursor-pointer items-center gap-2 rounded px-1 font-normal text-foreground hover:bg-accent/40">
+          <Checkbox checked={filters.dnc === false} onCheckedChange={(c) => onChange({ ...filters, dnc: c === true ? false : undefined })} />
+          <span className="flex-1 text-xs">Hide do not contact</span>
+          <span className="text-[11px] tabular text-muted-foreground">{formatNumber(f?.dnc ?? 0)}</span>
+        </Label>
       </Group>
       <Group title="Status" count={filters.statuses?.length} defaultOpen onClear={() => clear("statuses")}>
         <CheckList
@@ -265,6 +300,7 @@ export function FilterChips({ filters, lists, onChange }: { filters: LeadFilters
     ["lists", "List", (v) => lists.find((l) => l.id === v)?.name ?? "List"],
     ["kinds", "Kind", (v) => v],
     ["enrichment", "Enrichment", (v) => ENRICHMENT_LABEL[v as EnrichmentStatus] ?? v],
+    ["qualify", "Qualification", (v) => QUALIFY_LABEL[v as QualifyStatus] ?? v],
   ];
   for (const [key, name, label] of arr) {
     for (const v of filters[key] ?? []) chips.push({ key: `${key}:${v}`, label: `${name}: ${label(v)}`, remove: () => removeValue(key, v) });
@@ -277,6 +313,9 @@ export function FilterChips({ filters, lists, onChange }: { filters: LeadFilters
     chips.push({ key: "rating", label: `Rating ${filters.rating_min ?? 0} to ${filters.rating_max ?? 5}`, remove: () => removeKey("rating_min", "rating_max") });
   if (filters.added_from || filters.added_to)
     chips.push({ key: "added", label: `Added ${filters.added_from ?? "start"} to ${filters.added_to ?? "today"}`, remove: () => removeKey("added_from", "added_to") });
+  if (filters.score_min !== undefined) chips.push({ key: "score", label: `Score ${filters.score_min}+`, remove: () => removeKey("score_min") });
+  if (filters.dnc === false) chips.push({ key: "dnc", label: "Hide do not contact", remove: () => removeKey("dnc") });
+  if (filters.dnc === true) chips.push({ key: "dnc", label: "Do not contact only", remove: () => removeKey("dnc") });
   if (filters.search_id) chips.push({ key: "search", label: "New from a search", remove: () => removeKey("search_id") });
   if (filters.follow_up) chips.push({ key: "follow_up", label: `Follow up: ${filters.follow_up}`, remove: () => removeKey("follow_up") });
 

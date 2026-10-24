@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, ChevronDown, Download, ListPlus, Sparkles, Trash2, X } from "lucide-react";
+import { Ban, CalendarClock, ChevronDown, Download, Gauge, ListPlus, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -181,6 +181,22 @@ export function BulkBar({
 
       <Button size="xs" variant="outline" disabled={busy} onClick={() => bulk({ action: "re_enrich" }, "Queued for enrichment")}>
         <Sparkles className="size-3" /> Re-enrich
+      </Button>
+
+      <Button size="xs" variant="outline" disabled={busy} onClick={() => bulk({ action: "re_qualify" }, "Queued for scoring. Click Qualify in the toolbar.")}>
+        <Gauge className="size-3" /> Re-score
+      </Button>
+
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={busy}
+        onClick={() => {
+          const reason = prompt(`Mark ${n} leads as do not contact? Optional reason:`, "Not interested");
+          if (reason !== null) bulk({ action: "dnc", reason: reason || undefined }, `${n} leads marked do not contact`);
+        }}
+      >
+        <Ban className="size-3" /> Do not contact
       </Button>
 
       <Button size="xs" variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => setConfirmDelete(true)}>

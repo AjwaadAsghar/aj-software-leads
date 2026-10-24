@@ -27,11 +27,23 @@ interface Stats {
   enrichment: Record<string, number>;
 }
 
+interface ChannelStat {
+  channel: "email" | "whatsapp" | "dm";
+  first_sent: number;
+  followups_sent: number;
+  replied: number;
+  demos: number;
+  sent_today: number;
+}
+
 interface DashData {
   stats: Stats;
   serper: { balance: number | null; error?: string };
   creditsLast30: number;
+  outreach: { channels: ChannelStat[]; queue: { drafts: number; approved: number; due: number; scheduled: number } } | null;
 }
+
+const CHANNEL_NAMES: Record<ChannelStat["channel"], string> = { email: "Email", whatsapp: "WhatsApp", dm: "Social DM" };
 
 const STATUS_ORDER: LeadStatus[] = ["new", "contacted", "replied", "demo_booked", "trial", "won", "lost"];
 
@@ -189,6 +201,50 @@ export function DashboardView() {
             )}
           </Card>
         </div>
+
+        {/* Outreach results per channel: a table, since each row mixes counts and a rate */}
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b px-4 py-2.5">
+            <h3 className="text-xs font-semibold">Outreach by channel</h3>
+            {data?.outreach && (
+              <Link href="/outreach" className="text-[11px] text-primary hover:underline">
+                {data.outreach.queue.drafts} drafts · {data.outreach.queue.approved} to send · {data.outreach.queue.due} follow ups due
+              </Link>
+            )}
+          </div>
+          {!data ? (
+            <Skeleton className="m-4 h-24" />
+          ) : !data.outreach ? (
+            <p className="p-4 text-xs text-muted-foreground">Run the latest database migration to see outreach stats.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-xs">
+                <thead>
+                  <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <th className="px-4 py-2 font-medium">Channel</th>
+                    <th className="px-4 py-2 text-right font-medium">Leads messaged</th>
+                    <th className="px-4 py-2 text-right font-medium">Follow ups sent</th>
+                    <th className="px-4 py-2 text-right font-medium">Replied</th>
+                    <th className="px-4 py-2 text-right font-medium">Reply rate</th>
+                    <th className="px-4 py-2 text-right font-medium">Demos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.outreach.channels.map((c) => (
+                    <tr key={c.channel} className="border-b last:border-0">
+                      <td className="px-4 py-2 font-medium">{CHANNEL_NAMES[c.channel]}</td>
+                      <td className="px-4 py-2 text-right tabular">{formatNumber(c.first_sent)}</td>
+                      <td className="px-4 py-2 text-right tabular">{formatNumber(c.followups_sent)}</td>
+                      <td className="px-4 py-2 text-right tabular">{formatNumber(c.replied)}</td>
+                      <td className="px-4 py-2 text-right tabular">{c.first_sent ? `${Math.round((c.replied / c.first_sent) * 100)}%` : "-"}</td>
+                      <td className="px-4 py-2 text-right tabular">{formatNumber(c.demos)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
 
         {/* Outreach activity: four series, stacked, legend plus tooltip */}
         <Card className="p-4">

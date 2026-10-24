@@ -108,6 +108,20 @@ export type Database = {
           type: string | null
           updated_at: string
           website: string | null
+          dnc_reason: string | null
+          do_not_contact: boolean
+          email_quality: string
+          primary_email: string | null
+          qualified_at: string | null
+          qualify_attempts: number
+          qualify_category: string | null
+          qualify_reason: string | null
+          qualify_score: number | null
+          qualify_signals: string[]
+          qualify_size: string | null
+          qualify_started_at: string | null
+          qualify_status: Database["public"]["Enums"]["qualify_status"]
+          site_text: string | null
           whatsapp: string | null
         }
         Insert: {
@@ -142,6 +156,20 @@ export type Database = {
           type?: string | null
           updated_at?: string
           website?: string | null
+          dnc_reason?: string | null
+          do_not_contact?: boolean
+          email_quality?: string
+          primary_email?: string | null
+          qualified_at?: string | null
+          qualify_attempts?: number
+          qualify_category?: string | null
+          qualify_reason?: string | null
+          qualify_score?: number | null
+          qualify_signals?: string[]
+          qualify_size?: string | null
+          qualify_started_at?: string | null
+          qualify_status?: Database["public"]["Enums"]["qualify_status"]
+          site_text?: string | null
           whatsapp?: string | null
         }
         Update: {
@@ -176,6 +204,20 @@ export type Database = {
           type?: string | null
           updated_at?: string
           website?: string | null
+          dnc_reason?: string | null
+          do_not_contact?: boolean
+          email_quality?: string
+          primary_email?: string | null
+          qualified_at?: string | null
+          qualify_attempts?: number
+          qualify_category?: string | null
+          qualify_reason?: string | null
+          qualify_score?: number | null
+          qualify_signals?: string[]
+          qualify_size?: string | null
+          qualify_started_at?: string | null
+          qualify_status?: Database["public"]["Enums"]["qualify_status"]
+          site_text?: string | null
           whatsapp?: string | null
         }
         Relationships: [
@@ -238,6 +280,62 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      outreach_items: {
+        Row: {
+          approved_at: string | null
+          body: string | null
+          channel: Database["public"]["Enums"]["outreach_channel"]
+          created_at: string
+          due_date: string
+          id: string
+          lead_id: string
+          sent_at: string | null
+          skipped_reason: string | null
+          status: Database["public"]["Enums"]["outreach_status"]
+          step: number
+          subject: string | null
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          body?: string | null
+          channel: Database["public"]["Enums"]["outreach_channel"]
+          created_at?: string
+          due_date?: string
+          id?: string
+          lead_id: string
+          sent_at?: string | null
+          skipped_reason?: string | null
+          status?: Database["public"]["Enums"]["outreach_status"]
+          step?: number
+          subject?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          body?: string | null
+          channel?: Database["public"]["Enums"]["outreach_channel"]
+          created_at?: string
+          due_date?: string
+          id?: string
+          lead_id?: string
+          sent_at?: string | null
+          skipped_reason?: string | null
+          status?: Database["public"]["Enums"]["outreach_status"]
+          step?: number
+          subject?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_items_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       saved_searches: {
         Row: {
@@ -338,6 +436,15 @@ export type Database = {
       settings: {
         Row: {
           default_country_code: string
+          dm_daily_cap: number
+          email_daily_cap: number
+          followup_days: number[]
+          icp_text: string
+          maybe_threshold: number
+          qualify_threshold: number
+          target_locations: string[]
+          unsubscribe_line: string
+          whatsapp_daily_cap: number
           id: number
           offer_text: string
           serper_gl: string
@@ -346,6 +453,15 @@ export type Database = {
         }
         Insert: {
           default_country_code?: string
+          dm_daily_cap?: number
+          email_daily_cap?: number
+          followup_days?: number[]
+          icp_text?: string
+          maybe_threshold?: number
+          qualify_threshold?: number
+          target_locations?: string[]
+          unsubscribe_line?: string
+          whatsapp_daily_cap?: number
           id?: number
           offer_text?: string
           serper_gl?: string
@@ -354,11 +470,44 @@ export type Database = {
         }
         Update: {
           default_country_code?: string
+          dm_daily_cap?: number
+          email_daily_cap?: number
+          followup_days?: number[]
+          icp_text?: string
+          maybe_threshold?: number
+          qualify_threshold?: number
+          target_locations?: string[]
+          unsubscribe_line?: string
+          whatsapp_daily_cap?: number
           id?: number
           offer_text?: string
           serper_gl?: string
           templates?: Json
           updated_at?: string
+        }
+        Relationships: []
+      }
+      suppressions: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          reason: string | null
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          reason?: string | null
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          reason?: string | null
+          value?: string
         }
         Relationships: []
       }
@@ -380,6 +529,38 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_qualify_batch: {
+        Args: { p_limit?: number }
+        Returns: Database["public"]["Tables"]["leads"]["Row"][]
+        SetofOptions: {
+          from: "*"
+          to: "leads"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      mark_outreach_sent: {
+        Args: { p_item: string }
+        Returns: Json
+      }
+      outreach_ready: {
+        Args: { p_min_score?: number }
+        Returns: Database["public"]["Tables"]["leads"]["Row"][]
+        SetofOptions: {
+          from: "*"
+          to: "leads"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      outreach_stats: {
+        Args: never
+        Returns: Json
+      }
+      qualify_counts: {
+        Args: never
+        Returns: Json
       }
       complete_enrichment: {
         Args: { p: Json; p_error?: string; p_id: string; p_ok: boolean }
@@ -442,6 +623,9 @@ export type Database = {
       enrichment_status: "pending" | "processing" | "enriched" | "failed" | "skipped"
       lead_kind: "business" | "individual"
       lead_status: "new" | "contacted" | "replied" | "demo_booked" | "trial" | "won" | "lost"
+      outreach_channel: "email" | "whatsapp" | "dm"
+      outreach_status: "scheduled" | "draft" | "approved" | "sent" | "skipped" | "cancelled"
+      qualify_status: "pending" | "processing" | "qualified" | "maybe" | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -477,6 +661,9 @@ export const Constants = {
       enrichment_status: ["pending", "processing", "enriched", "failed", "skipped"],
       lead_kind: ["business", "individual"],
       lead_status: ["new", "contacted", "replied", "demo_booked", "trial", "won", "lost"],
+      outreach_channel: ["email", "whatsapp", "dm"],
+      outreach_status: ["scheduled", "draft", "approved", "sent", "skipped", "cancelled"],
+      qualify_status: ["pending", "processing", "qualified", "maybe", "rejected"],
     },
   },
 } as const

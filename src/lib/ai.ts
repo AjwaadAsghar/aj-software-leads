@@ -221,3 +221,186 @@ Write a cold email (subject and body), a WhatsApp message, and a social media DM
     throw aiError(e);
   }
 }
+
+// Qualification -----------------------------------------------------------------
+
+const QualificationSchema = z.object({
+  category: z
+    .enum([
+      "tuition_center",
+      "coaching_academy",
+      "test_prep",
+      "language_institute",
+      "individual_tutor",
+      "online_tutoring_platform",
+      "school",
+      "university",
+      "chain_or_franchise",
+      "directory_or_listing",
+      "article_or_job_post",
+      "unrelated",
+    ])
+    .describe("What this lead actually is"),
+  size: z.enum(["solo", "small", "medium", "large", "unknown"]).describe("solo = one tutor, small = 1 branch, medium = 2 to 3 branches, large = 4+ branches or a big brand"),
+  already_has_lms: z.boolean().nullable().describe("true if they clearly already use an LMS or their own app or student portal, null if unknown"),
+  needs_signals: z.array(z.string()).describe("Short evidence they could use an LMS, e.g. 'WhatsApp booking only', 'online classes', 'many courses', 'fee reminders by hand'"),
+  score: z.number().describe("0 to 100 fit score against the ideal customer profile"),
+  reason: z.string().describe("One sentence, at most 20 words, why this score"),
+});
+export type Qualification = z.infer<typeof QualificationSchema>;
+
+const QUALIFY_SYSTEM = `You qualify sales leads for a small company that sells an LMS (learning management system) to education businesses. Be strict and skeptical: a wasted message costs the seller reputation, so only real, reachable, fitting businesses should score high.
+
+Scoring guide:
+- 80 to 100: clearly a fitting business from the ideal customer profile, active, right size, with signs they need an LMS.
+- 60 to 79: fits the profile but evidence is thin.
+- 40 to 59: unclear what they are, or partly outside the profile.
+- 0 to 39: not a fit (schools, universities, large chains with their own app, directories, articles, job posts, unrelated businesses, or closed).
+Judge only from the data given. Never assume facts that are not there.`;
+
+export async function qualifyLead(input: {
+  icp: string;
+  lead: {
+    name: string;
+    kind: string;
+    type: string | null;
+    location: string | null;
+    address: string | null;
+    website: string | null;
+    bio: string | null;
+    rating: number | null;
+    review_count: number | null;
+    sources: string[];
+    site_text: string | null;
+    has_email: boolean;
+    has_phone: boolean;
+    has_whatsapp: boolean;
+    socials: string[];
+  };
+}): Promise<Qualification> {
+  const l = input.lead;
+  const data = [
+    `Name: ${l.name}`,
+    `Kind: ${l.kind}`,
+    l.type && `Search type: ${l.type}`,
+    l.location && `Location: ${l.location}`,
+    l.address && `Address: ${l.address}`,
+    l.website && `Website: ${l.website}`,
+    l.rating !== null && `Google rating: ${l.rating}${l.review_count ? ` (${l.review_count} reviews)` : ""}`,
+    `Found via: ${l.sources.join(", ") || "unknown"}`,
+    `Contact channels: ${[l.has_email && "email", l.has_phone && "phone", l.has_whatsapp && "WhatsApp", ...l.socials].filter(Boolean).join(", ") || "none"}`,
+    l.bio && `Snippet or bio: ${l.bio}`,
+    l.site_text && `Website text (excerpt):\n${l.site_text}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  try {
+    const response = await anthropic().messages.parse({
+      model: env.anthropicModel(),
+      max_tokens: 1000,
+      system: QUALIFY_SYSTEM,
+      messages: [
+        {
+          role: "user",
+          content: `Ideal customer profile:\n${input.icp}\n\n<lead>\n${data}\n</lead>\n\nQualify this lead.`,
+        },
+      ],
+      output_config: { format: zodOutputFormat(QualificationSchema) },
+    });
+    if (response.stop_reason === "refusal") throw new HttpError(422, "Claude declined to qualify this lead.");
+    if (!response.parsed_output) throw new HttpError(502, "Claude returned an unreadable qualification.");
+    const q = response.parsed_output;
+    return { ...q, score: Math.max(0, Math.min(100, Math.round(q.score))) };
+  } catch (e) {
+    throw aiError(e);
+  }
+}
+
+// One message for the outreach queue (first message or follow up) ------------------
+
+const MessageSchema = z.object({ subject: z.string().nullable(), body: z.string() });
+
+export async function draftOutreachMessage(input: {
+  channel: "email" | "whatsapp" | "dm";
+  step: number;
+  previous: { channel: string; body: string; sent_at: string | null }[];
+  lead: {
+    name: string;
+    kind: string;
+    type: string | null;
+    location: string | null;
+    website: string | null;
+    bio: string | null;
+    rating: number | null;
+    review_count: number | null;
+    qualify_reason: string | null;
+    qualify_signals: string[];
+  };
+  offerText: string;
+  templates: { email: string; whatsapp: string; dm: string; style_notes: string };
+  unsubscribeLine: string;
+}): Promise<{ subject: string | null; body: string }> {
+  const { lead, channel, step } = input;
+  const leadInfo = [
+    `Name: ${lead.name}`,
+    `Kind: ${lead.kind}`,
+    lead.type && `Type: ${lead.type}`,
+    lead.location && `Location: ${lead.location}`,
+    lead.website && `Website: ${lead.website}`,
+    lead.rating !== null && `Google rating: ${lead.rating}${lead.review_count ? ` from ${lead.review_count} reviews` : ""}`,
+    lead.bio && `About them: ${lead.bio}`,
+    lead.qualify_reason && `Why they fit: ${lead.qualify_reason}`,
+    lead.qualify_signals.length && `Signals: ${lead.qualify_signals.join("; ")}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const channelName = channel === "email" ? "cold email" : channel === "whatsapp" ? "WhatsApp message" : "Instagram or Facebook DM";
+  const template = input.templates[channel];
+  const task =
+    step === 1
+      ? `Write the first ${channelName} to this lead.${channel === "email" ? " Include a short, specific subject line." : " Set subject to null."}`
+      : `Write follow up number ${step - 1} as a ${channelName}. They have not replied. Keep it shorter than the first message (under 50 words), add one new small reason to reply, do not repeat the first message, never guilt trip.${channel === "email" ? ' Set subject to null (it goes in the same thread as "Re:").' : " Set subject to null."}`;
+
+  const history = input.previous.length
+    ? `\nMessages already sent to them:\n${input.previous.map((m) => `[${m.channel}] ${m.body}`).join("\n---\n")}\n`
+    : "";
+
+  const prompt = `My offer:
+${input.offerText || "An easy LMS for academies and tutors."}
+
+Lead:
+${leadInfo}
+${history}
+My ${channelName} template. Match its tone and intent, but personalize it:
+<template>
+${template || "(none)"}
+</template>
+Style notes: ${input.templates.style_notes || "none"}
+
+${task}`;
+
+  const run = async (extra = "") => {
+    const response = await anthropic().messages.parse({
+      model: env.anthropicModel(),
+      max_tokens: 1200,
+      system: DRAFT_SYSTEM,
+      messages: [{ role: "user", content: prompt + extra }],
+      output_config: { format: zodOutputFormat(MessageSchema) },
+    });
+    if (response.stop_reason === "refusal") throw new HttpError(422, "Claude declined to write this message.");
+    if (!response.parsed_output) throw new HttpError(502, "Claude returned an unreadable draft. Try again.");
+    return response.parsed_output;
+  };
+
+  try {
+    let msg = await run();
+    if (wordCount(msg.body) >= 90) msg = await run("\n\nYour previous attempt was too long. Stay under 70 words.");
+    let body = stripDashes(msg.body);
+    if (channel === "email" && input.unsubscribeLine.trim()) body = `${body}\n\n${input.unsubscribeLine.trim()}`;
+    return { subject: msg.subject ? stripDashes(msg.subject) : null, body };
+  } catch (e) {
+    throw aiError(e);
+  }
+}

@@ -9,9 +9,10 @@ import { Card, Input, Label, Skeleton, Switch, Textarea } from "@/components/ui/
 import { ErrorState } from "@/components/leads/lead-bits";
 import { api } from "@/lib/client-api";
 import type { DirectorySource } from "@/lib/lead-types";
+import { OutreachSettingsCard, SuppressionsCard, type OutreachForm } from "@/components/settings-outreach";
 
 interface SettingsData {
-  settings: {
+  settings: OutreachForm & {
     offer_text: string;
     templates: { email: string; whatsapp: string; dm: string; style_notes: string };
     serper_gl: string;
@@ -86,6 +87,7 @@ export function SettingsView() {
       ) : (
         <div className="grid gap-4 p-4 md:p-5 xl:grid-cols-[1fr_380px]">
           <div className="grid h-fit gap-4">
+            <OutreachSettingsCard form={form} setForm={setForm} />
             <Card className="grid gap-3 p-4">
               <div>
                 <h2 className="text-sm font-semibold">Your offer</h2>
@@ -214,6 +216,8 @@ export function SettingsView() {
               <EnvRow ok={data.env.anthropic} label={`Anthropic API key (${data.env.model})`} />
               <EnvRow ok={data.env.cron} label="CRON_SECRET" />
             </Card>
+
+            <SuppressionsCard />
           </div>
         </div>
       )}

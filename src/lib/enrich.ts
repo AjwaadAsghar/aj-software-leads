@@ -22,6 +22,8 @@ interface EnrichPatch {
   phone_normalized: string | null;
   socials: Socials;
   source_urls: string[];
+  /** Short homepage and about text for qualification (stored separately, not merged) */
+  site_text: string;
 }
 
 function pickPageLink(contacts: PageContacts, host: string, words: RegExp) {
@@ -67,6 +69,11 @@ export async function enrichOne(
   for (const c of all) for (const [k, v] of Object.entries(c.socials)) socials[k as keyof Socials] ??= v;
 
   const firstPhone = lead.phone_normalized ? null : phones[0] ?? null;
+  const clip = (t: string, n: number) => t.replace(/\s+/g, " ").trim().slice(0, n);
+  const siteText = [
+    clip(`${homeContacts.title}. ${homeContacts.text}`, 2500),
+    ...extra.filter((x): x is PageContacts => !!x).map((c) => clip(`${c.title}. ${c.text}`, 1000)),
+  ].join("\n\n");
   return {
     ok: true,
     patch: {
@@ -76,6 +83,7 @@ export async function enrichOne(
       phone_normalized: firstPhone,
       socials,
       source_urls: [],
+      site_text: siteText,
     },
   };
 }
@@ -113,6 +121,7 @@ export async function processEnrichmentBatch(
           p_error: r.ok ? undefined : r.error,
         });
         if (completeError) throw new Error(completeError.message);
+        if (r.ok && r.patch.site_text) await supabase.from("leads").update({ site_text: r.patch.site_text }).eq("id", lead.id);
         return { id: lead.id, ok: r.ok, error: r.ok ? undefined : r.error };
       } catch (e) {
         const msg = (e as Error).message;

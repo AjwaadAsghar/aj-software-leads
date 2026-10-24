@@ -50,7 +50,8 @@ import { Checkbox, Input, NativeSelect, Skeleton } from "@/components/ui/primiti
 import { BulkBar } from "@/components/leads/bulk-bar";
 import { EnrichmentBar } from "@/components/leads/enrichment-bar";
 import { FilterChips, FilterPanel } from "@/components/leads/filter-panel";
-import { ContactIcons, EmptyState, ErrorState, LeadAvatar, Rating, SourceBadges, StatusBadge } from "@/components/leads/lead-bits";
+import { ContactIcons, EmptyState, ErrorState, LeadAvatar, Rating, ScoreBadge, SourceBadges, StatusBadge } from "@/components/leads/lead-bits";
+import { QualifyBar } from "@/components/leads/qualify-bar";
 import { useLeadChanges, useLeadDrawer } from "@/components/leads/lead-drawer";
 import { api, downloadPost } from "@/lib/client-api";
 import { cleanFilters, countActiveFilters, type Facets, type Lead, type LeadFilters, type LeadList, type SavedSearch } from "@/lib/lead-types";
@@ -94,6 +95,7 @@ const COLUMN_LABELS: Record<string, string> = {
   contacts: "Contact",
   sources: "Source",
   status: "Status",
+  qualify_score: "Score",
   rating: "Rating",
   last_activity_at: "Last activity",
   created_at: "Added",
@@ -266,6 +268,18 @@ export function LeadsView() {
       },
       { id: "sources", header: "Source", size: 150, enableSorting: false, cell: ({ row }) => <SourceBadges sources={row.original.sources} /> },
       { id: "status", accessorKey: "status", header: "Status", size: 115, cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+      {
+        id: "qualify_score",
+        accessorKey: "qualify_score",
+        header: "Score",
+        size: 75,
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1">
+            <ScoreBadge score={row.original.qualify_score} status={row.original.qualify_status} reason={row.original.qualify_reason} />
+            {row.original.do_not_contact && <span className="text-[10px] font-semibold text-destructive" title="Do not contact">DNC</span>}
+          </span>
+        ),
+      },
       { id: "rating", accessorKey: "rating", header: "Rating", size: 95, cell: ({ row }) => <Rating rating={row.original.rating} reviews={row.original.review_count} /> },
       {
         id: "last_activity_at",
@@ -373,6 +387,7 @@ export function LeadsView() {
 
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <EnrichmentBar compact onProgress={() => load({ facets: false })} />
+            <QualifyBar onProgress={() => load()} />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

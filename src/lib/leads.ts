@@ -57,4 +57,4 @@ export async function saveLeads(
 
 /** Columns returned to the Leads table (excludes the tsvector). */
 export const LEAD_COLUMNS =
-  "id,name,kind,type,location,address,phone,phone_normalized,whatsapp,emails,website,domain,socials,bio,rating,review_count,sources,source_urls,cid,maps_url,status,notes,next_follow_up,enrichment_status,enrichment_error,first_search_id,last_activity_at,created_at,updated_at";
+  "id,name,kind,type,location,address,phone,phone_normalized,whatsapp,emails,website,domain,socials,bio,rating,review_count,sources,source_urls,cid,maps_url,status,notes,next_follow_up,enrichment_status,enrichment_error,first_search_id,last_activity_at,created_at,updated_at,qualify_status,qualify_score,qualify_reason,qualify_category,qualify_size,qualify_signals,primary_email,email_quality,do_not_contact,dnc_reason";

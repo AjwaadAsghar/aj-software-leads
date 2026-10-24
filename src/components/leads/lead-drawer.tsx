@@ -8,6 +8,8 @@ import {
   LoaderCircle,
   Mail,
   MapPin,
+  Ban,
+  Gauge,
   Pencil,
   Phone,
   RefreshCw,
@@ -19,9 +21,9 @@ import { FacebookIcon, InstagramIcon, LinkedinIcon, WhatsAppIcon, XIcon } from "
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/overlays";
 import { Badge, Input, Label, NativeSelect, Separator, Skeleton, Textarea } from "@/components/ui/primitives";
-import { CopyButton, LeadAvatar, Rating, SourceBadges } from "@/components/leads/lead-bits";
+import { CopyButton, LeadAvatar, Rating, ScoreBadge, SourceBadges } from "@/components/leads/lead-bits";
 import { api } from "@/lib/client-api";
-import { ACTIVITY_LABEL, ENRICHMENT_LABEL, LEAD_STATUSES, sourceLabel, type ActivityKind, type LeadStatus } from "@/lib/constants";
+import { ACTIVITY_LABEL, EMAIL_QUALITY_LABEL, ENRICHMENT_LABEL, LEAD_STATUSES, QUALIFY_LABEL, sourceLabel, type ActivityKind, type LeadStatus } from "@/lib/constants";
 import type { Activity, Lead } from "@/lib/lead-types";
 import { addDaysISO, cn, fillTemplate, timeAgo, waLink } from "@/lib/utils";
 
@@ -273,6 +275,12 @@ function LeadDetail({
           ))}
         </div>
 
+        {lead.do_not_contact && (
+          <p className="mt-3 flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+            <Ban className="size-3.5" /> Do not contact{lead.dnc_reason ? `: ${lead.dnc_reason}` : ""}
+          </p>
+        )}
+
         {/* Quick actions */}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Button asChild={!!phone} variant="secondary" size="sm" disabled={!phone}>
@@ -316,6 +324,8 @@ function LeadDetail({
           <EditLead lead={lead} onCancel={() => setEditing(false)} onSave={async (body) => (await patch(body, "Lead updated")) && setEditing(false)} />
         ) : (
           <>
+            <QualificationSection lead={lead} onChanged={load} patch={patch} />
+            <Separator />
             <Section
               title="Contact"
               action={
@@ -733,5 +743,81 @@ function EditLead({ lead, onCancel, onSave }: { lead: Lead; onCancel: () => void
         </Button>
       </div>
     </form>
+  );
+}
+
+// Qualification ----------------------------------------------------------------------
+
+function QualificationSection({
+  lead,
+  onChanged,
+  patch,
+}: {
+  lead: Lead;
+  onChanged: () => Promise<void>;
+  patch: (body: Record<string, unknown>, message?: string) => Promise<boolean>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const rescore = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/qualify?id=${lead.id}`, { method: "POST" });
+      await onChanged();
+      toast.success("Score updated");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      title="Qualification"
+      action={
+        <div className="flex gap-1">
+          <Button size="xs" variant="ghost" onClick={rescore} disabled={busy}>
+            {busy ? <LoaderCircle className="size-3 animate-spin" /> : <Gauge className="size-3" />} Re-score
+          </Button>
+          {lead.do_not_contact ? (
+            <Button size="xs" variant="ghost" onClick={() => patch({ do_not_contact: false, dnc_reason: null }, "Removed from do not contact")}>
+              Allow contact
+            </Button>
+          ) : (
+            <Button
+              size="xs"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                const reason = prompt("Why? This also blocks its email, domain and phone if found again.", "Not interested");
+                if (reason !== null) patch({ do_not_contact: true, dnc_reason: reason || "Do not contact" }, "Marked do not contact");
+              }}
+            >
+              <Ban className="size-3" /> Do not contact
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div className="flex items-center gap-2">
+        <ScoreBadge score={lead.qualify_score} status={lead.qualify_status} />
+        <span className="text-xs font-medium">{QUALIFY_LABEL[lead.qualify_status]}</span>
+        {lead.qualify_category && <Badge variant="muted">{lead.qualify_category.replace(/_/g, " ")}</Badge>}
+        {lead.qualify_size && lead.qualify_size !== "unknown" && <Badge variant="muted">{lead.qualify_size}</Badge>}
+      </div>
+      {lead.qualify_reason && <p className="mt-2 text-xs text-muted-foreground">{lead.qualify_reason}</p>}
+      {lead.qualify_signals.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1">
+          {lead.qualify_signals.map((sig) => (
+            <li key={sig} className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-emerald-400">
+              {sig}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Best email: {lead.primary_email ? <span className="text-foreground">{lead.primary_email}</span> : "none"} · {EMAIL_QUALITY_LABEL[lead.email_quality] ?? lead.email_quality}
+      </p>
+    </Section>
   );
 }

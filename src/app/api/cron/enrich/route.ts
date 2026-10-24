@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enrichmentCounts, processEnrichmentBatch } from "@/lib/enrich";
+import { processQualifyBatch, qualifyCounts } from "@/lib/qualify";
 import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -42,8 +43,15 @@ export async function GET(req: Request) {
       failed += batch.failed;
       if (batch.processed === 0) break;
     }
-    const counts = await enrichmentCounts(supabase);
-    return NextResponse.json({ ok: true, batches, processed, enriched, failed, counts, ms: Date.now() - started });
+    // Then qualify whatever finished enrichment, with the remaining time
+    let qualified = 0;
+    while (Date.now() - started < budgetMs) {
+      const q = await processQualifyBatch(supabase);
+      qualified += q.processed;
+      if (q.processed === 0) break;
+    }
+    const [counts, qcounts] = await Promise.all([enrichmentCounts(supabase), qualifyCounts(supabase)]);
+    return NextResponse.json({ ok: true, batches, processed, enriched, failed, qualified, counts, qualify: qcounts, ms: Date.now() - started });
   } catch (e) {
     console.error("[cron/enrich]", e);
     return NextResponse.json({ ok: false, error: (e as Error).message, processed }, { status: 500 });
