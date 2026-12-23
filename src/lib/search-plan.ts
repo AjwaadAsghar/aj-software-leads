@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { countryForLocation } from "@/lib/countries";
 import { countCached, queryHash } from "@/lib/serper";
 import { getSettings } from "@/lib/settings";
 import { planTasks, plannedRequestsFor, type SourceId } from "@/lib/sources";
@@ -15,12 +16,14 @@ export async function loadDirectories(supabase: SupabaseClient<Database>) {
 /** Build tasks and a credit estimate (cached queries are free). */
 export async function buildPlan(supabase: SupabaseClient<Database>, req: SearchRequest) {
   const [settings, directories] = await Promise.all([getSettings(supabase), loadDirectories(supabase)]);
+  // "Doha" searches Google Qatar and reads local numbers as +974; unknown places use the Settings defaults.
+  const country = countryForLocation(req.location);
   const base = {
     location: req.location,
     types: [...new Set(req.types.map((t) => t.trim()).filter(Boolean))],
     depth: req.depth,
-    gl: settings.serper_gl,
-    countryCode: settings.default_country_code,
+    gl: country?.gl ?? settings.serper_gl,
+    countryCode: country?.dial ?? settings.default_country_code,
   };
   const params: Partial<Record<SourceId, Record<string, string>>> = {
     social: { platforms: req.socialPlatforms.join(",") },

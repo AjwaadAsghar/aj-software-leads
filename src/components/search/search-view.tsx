@@ -28,6 +28,10 @@ import { CONFIRM_CREDIT_THRESHOLD, DEFAULT_TARGET_TYPES, sourceLabel } from "@/l
 import type { DirectorySource, SearchRow } from "@/lib/lead-types";
 import { SOCIAL_OPTIONS, SOURCE_OPTIONS, type PlannedTask, type SearchEstimate, type TaskResult } from "@/lib/search-request";
 import { cn, formatNumber, timeAgo } from "@/lib/utils";
+import { COUNTRIES, countryForLocation } from "@/lib/countries";
+
+/** Quick picks: the biggest cities in the four target countries. */
+const GULF_QUICK = COUNTRIES.filter((c) => ["ae", "qa", "om", "kw"].includes(c.gl)).flatMap((c) => c.cities.slice(0, 3));
 
 type SourceId = (typeof SOURCE_OPTIONS)[number]["id"];
 type SocialId = (typeof SOCIAL_OPTIONS)[number]["id"];
@@ -238,6 +242,25 @@ export function SearchView() {
               <div className="relative">
                 <MapPin className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Dubai" className="h-9 pl-8 text-sm" disabled={running} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {(() => {
+                  const c = countryForLocation(location);
+                  return c ? `Searches Google ${c.name} and reads local numbers as +${c.dial}.` : "Not a known Gulf place: uses the region and phone code from Settings.";
+                })()}
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {GULF_QUICK.map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    disabled={running}
+                    onClick={() => setLocation(city)}
+                    className={`h-6 cursor-pointer rounded border px-2 text-[11px] transition-colors hover:bg-accent ${location === city ? "border-primary text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    {city}
+                  </button>
+                ))}
               </div>
             </div>
 

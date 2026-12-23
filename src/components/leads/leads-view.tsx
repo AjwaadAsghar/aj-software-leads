@@ -156,6 +156,18 @@ export function LeadsView() {
     setQInput(f.q ?? "");
   }, [shortcut]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // /leads?ref=abcd1234 opens the lead behind a tracked outreach link (the code shows on Calendly bookings)
+  const ref = params.get("ref");
+  useEffect(() => {
+    if (!ref) return;
+    api<{ leads: { id: string; name: string }[] }>(`/api/leads/by-ref?ref=${encodeURIComponent(ref)}`)
+      .then(({ leads }) => {
+        openLead(leads[0].id);
+        if (leads.length > 1) toast.warning(`More than one lead matches ref ${ref}. Showing ${leads[0].name}.`);
+      })
+      .catch((e: Error) => toast.error(e.message));
+  }, [ref, openLead]);
+
   // Debounced keyword search
   useEffect(() => {
     const t = setTimeout(() => {

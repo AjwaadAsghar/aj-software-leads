@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Card, Input, Label, Skeleton, Switch, Textarea } from "@/components/ui/primitives";
 import { ErrorState } from "@/components/leads/lead-bits";
 import { api } from "@/lib/client-api";
+import { GULF_LMS_PRESET } from "@/lib/presets";
 import type { DirectorySource } from "@/lib/lead-types";
 import { OutreachSettingsCard, SuppressionsCard, type OutreachForm } from "@/components/settings-outreach";
 
 interface SettingsData {
   settings: OutreachForm & {
     offer_text: string;
-    templates: { email: string; whatsapp: string; dm: string; style_notes: string };
+    templates: { email: string; whatsapp: string; dm: string; style_notes: string; link: string };
     serper_gl: string;
     default_country_code: string;
   };
@@ -37,6 +38,8 @@ export function SettingsView() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<SettingsData["settings"] | null>(null);
   const [saving, setSaving] = useState(false);
+  // Bumped by the preset button so the outreach card re-reads its text fields.
+  const [formKey, setFormKey] = useState(0);
   const [dir, setDir] = useState({ name: "", domain: "", search_url_pattern: "" });
 
   const load = useCallback(async () => {
@@ -66,6 +69,22 @@ export function SettingsView() {
     }
   };
 
+  /** Fill the form with the Gulf campaign. Nothing is stored until Save settings. */
+  const loadPreset = () => {
+    if (!form) return;
+    if (!window.confirm("Replace your offer, ideal customer profile, templates, unsubscribe line and target locations with the Gulf LMS preset? Nothing is saved until you press Save settings.")) return;
+    setForm({
+      ...form,
+      offer_text: GULF_LMS_PRESET.offer_text,
+      icp_text: GULF_LMS_PRESET.icp_text,
+      templates: { ...GULF_LMS_PRESET.templates },
+      unsubscribe_line: GULF_LMS_PRESET.unsubscribe_line,
+      target_locations: GULF_LMS_PRESET.target_locations,
+    });
+    setFormKey((k) => k + 1);
+    toast.success("Preset loaded. Review it, then press Save settings.");
+  };
+
   const setTemplate = (k: keyof SettingsData["settings"]["templates"], v: string) => form && setForm({ ...form, templates: { ...form.templates, [k]: v } });
 
   return (
@@ -73,9 +92,14 @@ export function SettingsView() {
       <PageHeader
         title="Settings"
         actions={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={loadPreset} disabled={saving || !form}>
+              Load Gulf LMS preset
+            </Button>
           <Button onClick={save} disabled={saving || !form}>
             {saving && <LoaderCircle className="animate-spin" />} Save settings
           </Button>
+          </div>
         }
       />
       {error && <ErrorState message={error} onRetry={load} />}
@@ -87,7 +111,7 @@ export function SettingsView() {
       ) : (
         <div className="grid gap-4 p-4 md:p-5 xl:grid-cols-[1fr_380px]">
           <div className="grid h-fit gap-4">
-            <OutreachSettingsCard form={form} setForm={setForm} />
+            <OutreachSettingsCard key={formKey} form={form} setForm={setForm} />
             <Card className="grid gap-3 p-4">
               <div>
                 <h2 className="text-sm font-semibold">Your offer</h2>
@@ -118,6 +142,14 @@ export function SettingsView() {
               <div className="grid gap-1.5">
                 <Label>Style notes for Claude</Label>
                 <Input value={form.templates.style_notes} onChange={(e) => setTemplate("style_notes", e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Link in messages</Label>
+                <Input value={form.templates.link ?? ""} onChange={(e) => setTemplate("link", e.target.value)} placeholder="https://www.ajtoolbox.com/" />
+                <p className="text-[11px] text-muted-foreground">
+                  Emails, and WhatsApp or DM follow ups, link here with the lead&apos;s own ?ref= code. When a demo is booked from it, the code shows on the
+                  Calendly booking; open crm/leads?ref=CODE to find the lead.
+                </p>
               </div>
             </Card>
 

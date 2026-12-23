@@ -141,6 +141,12 @@ export function stripDashes(text: string) {
     .trim();
 }
 
+/** The start of a lead's scraped website text, for personalising messages. */
+function siteExcerpt(siteText: string | null | undefined) {
+  const t = siteText?.replace(/\s+/g, " ").trim();
+  return t ? `Their website says (excerpt):\n${t.slice(0, 2500)}` : null;
+}
+
 export function wordCount(text: string) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
@@ -151,13 +157,13 @@ Hard rules for every message:
 - Sound like a real person typing, warm and direct. No marketing buzzwords, no hype, no exclamation overload.
 - Each message body must be under 90 words. Aim for 40 to 70.
 - Never use any dash character: no hyphens, en dashes or em dashes. Use commas or full stops instead. Write "14 day" not "14-day".
-- Mention one specific, true detail about the lead when the data provides one (their subjects, area, rating, bio). Never invent facts.
+- Open with one specific, true detail about this lead, taken from their website text or bio: a course or curriculum they teach (O Level, IGCSE, A Level, IB, SAT...), a branch or area, online or live classes, how long they have run, something they are proud of. It must be something only this lead would recognise, never a generic compliment. If the data has nothing specific, use their type and area instead. Never invent facts.
 - End with one low pressure question.
 - No placeholders like [Name]. If the contact person is unknown, address the business by name.
 - Plain text only. No markdown, no emojis in the email, at most one emoji in WhatsApp or DM.`;
 
 export async function generateDrafts(input: {
-  lead: { name: string; type: string | null; location: string | null; website: string | null; bio: string | null; rating: number | null; review_count: number | null; kind: string };
+  lead: { name: string; type: string | null; location: string | null; website: string | null; bio: string | null; rating: number | null; review_count: number | null; kind: string; site_text?: string | null };
   offerText: string;
   templates: { email: string; whatsapp: string; dm: string; style_notes: string };
 }): Promise<Drafts> {
@@ -170,6 +176,7 @@ export async function generateDrafts(input: {
     lead.website && `Website: ${lead.website}`,
     lead.rating !== null && `Google rating: ${lead.rating}${lead.review_count ? ` from ${lead.review_count} reviews` : ""}`,
     lead.bio && `About them: ${lead.bio}`,
+    siteExcerpt(lead.site_text),
   ]
     .filter(Boolean)
     .join("\n");
@@ -336,10 +343,13 @@ export async function draftOutreachMessage(input: {
     review_count: number | null;
     qualify_reason: string | null;
     qualify_signals: string[];
+    site_text?: string | null;
   };
   offerText: string;
   templates: { email: string; whatsapp: string; dm: string; style_notes: string };
   unsubscribeLine: string;
+  /** Full tracked URL for this lead (with ?ref=), or null for no link. */
+  link?: string | null;
 }): Promise<{ subject: string | null; body: string }> {
   const { lead, channel, step } = input;
   const leadInfo = [
@@ -352,6 +362,7 @@ export async function draftOutreachMessage(input: {
     lead.bio && `About them: ${lead.bio}`,
     lead.qualify_reason && `Why they fit: ${lead.qualify_reason}`,
     lead.qualify_signals.length && `Signals: ${lead.qualify_signals.join("; ")}`,
+    siteExcerpt(lead.site_text),
   ]
     .filter(Boolean)
     .join("\n");
@@ -362,6 +373,12 @@ export async function draftOutreachMessage(input: {
     step === 1
       ? `Write the first ${channelName} to this lead.${channel === "email" ? " Include a short, specific subject line." : " Set subject to null."}`
       : `Write follow up number ${step - 1} as a ${channelName}. They have not replied. Keep it shorter than the first message (under 50 words), add one new small reason to reply, do not repeat the first message, never guilt trip.${channel === "email" ? ' Set subject to null (it goes in the same thread as "Re:").' : " Set subject to null."}`;
+
+  // Cold first WhatsApps and DMs go without a link: links in a first message from a stranger read as spam.
+  const useLink = !!input.link && (channel === "email" || step > 1);
+  const linkRule = useLink
+    ? `\nInclude the exact token {{link}} once, on its own line just before the sign off, introduced naturally (for example "You can see it here:"). Never write the URL yourself.`
+    : "\nDo not include any link or URL.";
 
   const history = input.previous.length
     ? `\nMessages already sent to them:\n${input.previous.map((m) => `[${m.channel}] ${m.body}`).join("\n---\n")}\n`
@@ -379,7 +396,7 @@ ${template || "(none)"}
 </template>
 Style notes: ${input.templates.style_notes || "none"}
 
-${task}`;
+${task}${linkRule}`;
 
   const run = async (extra = "") => {
     const response = await anthropic().messages.parse({
@@ -397,7 +414,13 @@ ${task}`;
   try {
     let msg = await run();
     if (wordCount(msg.body) >= 90) msg = await run("\n\nYour previous attempt was too long. Stay under 70 words.");
+    // Dashes are stripped before the link goes in, so URLs with hyphens survive.
     let body = stripDashes(msg.body);
+    if (useLink) {
+      body = body.includes("{{link}}") ? body.replace(/\{\{link\}\}/g, input.link!) : `${body}\n\n${input.link}`;
+    } else {
+      body = body.replace(/\{\{link\}\}/g, "").trim();
+    }
     if (channel === "email" && input.unsubscribeLine.trim()) body = `${body}\n\n${input.unsubscribeLine.trim()}`;
     return { subject: msg.subject ? stripDashes(msg.subject) : null, body };
   } catch (e) {

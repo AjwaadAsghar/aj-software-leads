@@ -441,6 +441,7 @@ function LeadDetail({
               )}
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
                 <span>Added {new Date(lead.created_at).toLocaleDateString()}</span>
+                <span title="The ?ref= code in this lead's outreach links">· Ref {lead.id.slice(0, 8)}</span>
                 {lists.length > 0 && <span>· Lists: {lists.map((l) => l.name).join(", ")}</span>}
                 {lead.sources.length > 0 && <span>· {lead.sources.map(sourceLabel).join(", ")}</span>}
               </div>

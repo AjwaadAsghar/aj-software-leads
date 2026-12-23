@@ -7,6 +7,8 @@ export interface Templates {
   whatsapp: string;
   dm: string;
   style_notes: string;
+  /** Your website. Outreach messages link to it with ?ref=<lead ref>, so demo bookings can be matched to leads. */
+  link: string;
 }
 
 export interface OutreachSettings {
@@ -28,7 +30,7 @@ export interface AppSettings extends OutreachSettings {
   default_country_code: string;
 }
 
-const DEFAULT_TEMPLATES: Templates = { email: "", whatsapp: "", dm: "", style_notes: "" };
+const DEFAULT_TEMPLATES: Templates = { email: "", whatsapp: "", dm: "", style_notes: "", link: "" };
 
 export async function getSettings(supabase: SupabaseClient<Database>): Promise<AppSettings> {
   const { data } = await supabase.from("settings").select("*").eq("id", 1).maybeSingle();

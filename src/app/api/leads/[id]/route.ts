@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dialFor } from "@/lib/countries";
 import { z } from "zod";
 import { check, HttpError, parseJson, requireUser, route } from "@/lib/api";
 import { LEAD_COLUMNS } from "@/lib/leads";
@@ -51,11 +52,11 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   const { supabase } = await requireUser();
   const body = await parseJson(req, Patch);
 
-  const current = check(await supabase.from("leads").select("status, socials, phone_normalized, whatsapp, emails, domain, do_not_contact").eq("id", id).maybeSingle());
+  const current = check(await supabase.from("leads").select("status, location, socials, phone_normalized, whatsapp, emails, domain, do_not_contact").eq("id", id).maybeSingle());
   if (!current) throw new HttpError(404, "Lead not found");
 
   const { data: settings } = await supabase.from("settings").select("default_country_code").eq("id", 1).maybeSingle();
-  const cc = settings?.default_country_code || "971";
+  const cc = dialFor(body.location ?? current.location, settings?.default_country_code || "971");
 
   const update: TablesUpdate<"leads"> = {};
   for (const key of ["name", "kind", "type", "location", "address", "bio", "status", "notes", "next_follow_up", "do_not_contact", "dnc_reason"] as const) {

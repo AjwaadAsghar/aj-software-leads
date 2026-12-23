@@ -23,6 +23,12 @@ const Body = z.object({
     whatsapp: z.string().max(2000),
     dm: z.string().max(2000),
     style_notes: z.string().max(2000),
+    link: z
+      .string()
+      .trim()
+      .max(300)
+      .refine((v) => v === "" || /^https?:\/\/[^\s]+$/.test(v), "The message link must start with https://")
+      .default(""),
   }),
   serper_gl: z.string().trim().toLowerCase().regex(/^[a-z]{2}$/, "Use a 2 letter country code like ae"),
   default_country_code: z.string().trim().regex(/^\d{1,4}$/, "Use digits only, like 971"),

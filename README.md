@@ -156,6 +156,16 @@ Only qualified leads are ever messaged.
 
 Marking a lead do not contact also adds its emails, domain and phones to the suppression list, so the business stays blocked if a later search finds it again. Gmail sending is not connected yet; you send from your own apps.
 
+### Gulf countries
+
+`src/lib/countries.ts` knows the UAE, Qatar, Oman, Kuwait, Saudi Arabia and Bahrain: their cities, Google region and dialing code, and which numbers are mobiles. A search for "Doha" searches Google Qatar and reads local numbers as +974; enrichment, CSV import and lead edits use each lead's own location the same way. Places it doesn't recognise fall back to the region and phone code in Settings. WhatsApp is only picked for numbers that look like mobiles, because Gulf landlines can't receive it.
+
+**Settings > Load Gulf LMS preset** fills the offer, ideal customer profile, templates and target cities for the Gulf campaign. Review it, then press Save settings.
+
+### Tracked links
+
+Set **Link in messages** in Settings (for example `https://www.ajtoolbox.com/`). Emails, and WhatsApp or DM follow ups, then link to it with the lead's own `?ref=` code (the first 8 characters of its id, shown as "Ref" in the lead panel). First WhatsApps and DMs never carry a link. The ajtoolbox.com site passes that code to Calendly as `utm_term`, so a booking shows which lead it came from. Open `/leads?ref=CODE` to jump to that lead.
+
 ### AI message drafts
 
 The lead drawer's **Draft messages** button asks Claude Haiku for a cold email, a WhatsApp message and a social DM, using the lead's name, type, website or bio, your offer and your templates. Drafts are under 90 words and dashes are stripped. Nothing is sent automatically: copy, open in your mail app or WhatsApp, then **Log as sent**.

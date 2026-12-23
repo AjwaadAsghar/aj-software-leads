@@ -1,4 +1,5 @@
 import "server-only";
+import { dialFor } from "@/lib/countries";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, Tables } from "@/types/database";
 import { fetchPage, parsePage, type PageContacts } from "@/lib/fetch-page";
@@ -108,12 +109,12 @@ export async function processEnrichmentBatch(
   const { data: claimed, error } = await supabase.rpc("claim_enrichment_batch", { p_limit: limit });
   if (error) throw new Error(`Could not claim leads: ${error.message}`);
   const leads = claimed ?? [];
-  const countryCode = await getCountryCode(supabase);
+  const defaultCode = await getCountryCode(supabase);
 
   const results = await Promise.all(
     leads.map(async (lead) => {
       try {
-        const r = await enrichOne(lead, countryCode);
+        const r = await enrichOne(lead, dialFor(lead.location, defaultCode));
         const { error: completeError } = await supabase.rpc("complete_enrichment", {
           p_id: lead.id,
           p: (r.ok ? r.patch : {}) as unknown as Json,

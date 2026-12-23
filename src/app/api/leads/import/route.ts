@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dialFor } from "@/lib/countries";
 import { z } from "zod";
 import { check, HttpError, parseJson, requireUser, route } from "@/lib/api";
 import { saveLeads } from "@/lib/leads";
@@ -73,7 +74,7 @@ export const POST = route(async (req: Request) => {
         sources: [body.source],
       },
       {
-        countryCode: settings.default_country_code,
+        countryCode: dialFor(raw.location ?? body.defaultLocation, settings.default_country_code),
         blockedDomains,
         defaultType: body.defaultType ?? null,
         defaultLocation: body.defaultLocation ?? null,

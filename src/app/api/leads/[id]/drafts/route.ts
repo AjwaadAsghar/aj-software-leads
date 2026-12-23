@@ -15,7 +15,7 @@ export const POST = route(async (_req: Request, { params }: Ctx) => {
   const lead = check(
     await supabase
       .from("leads")
-      .select("name, type, location, website, bio, rating, review_count, kind")
+      .select("name, type, location, website, bio, rating, review_count, kind, site_text")
       .eq("id", id)
       .maybeSingle(),
   );
