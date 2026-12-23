@@ -14,7 +14,7 @@ What it does: live Zoom classes created automatically with attendance pulled fro
 
 Proof: it runs every day at Chembridge, Sir Faizan Saleem's O Level, IGCSE and A Level chemistry academy (lms.chembridge.org).
 
-Terms: setup is $1,000 one time, then from $99 a month for hosting, backups, updates and support. No per student fees. Live in 2 to 4 weeks. Website: ajtoolbox.com`,
+Terms: $1,000 paid once. No monthly fee and no per student fees. It runs on the academy's own hosting and domain, so they own it. Live in 2 to 4 weeks. Website: ajtoolbox.com`,
 
   icp_text: `Good fit (score high):
 - Private tuition academies, coaching centres and tutoring institutes in the UAE, Qatar, Oman or Kuwait.
