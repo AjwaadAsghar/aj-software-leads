@@ -5,6 +5,7 @@ import type { Database, Json, Tables } from "@/types/database";
 import { fetchPage, parsePage, type PageContacts } from "@/lib/fetch-page";
 import type { Socials } from "@/lib/constants";
 import { hostOf } from "@/lib/normalize";
+import { checkSite, formatSiteCheck } from "@/lib/site-check";
 import { ENRICH_BATCH_SIZE } from "@/lib/constants";
 
 /**
@@ -51,18 +52,27 @@ export async function enrichOne(
   const contactUrl = pickPageLink(homeContacts, host, /contact|get in touch|reach us/i) ?? `${origin}/contact`;
   const aboutUrl = pickPageLink(homeContacts, host, /about/i) ?? `${origin}/about`;
 
+  const htmls: string[] = [home.html];
   const extra = await Promise.all(
     [...new Set([contactUrl, aboutUrl])].map(async (url) => {
       const page = await fetchPage(url, { timeoutMs: FETCH_TIMEOUT });
       if (!page.ok && page.reason === "not_found" && url === `${origin}/contact`) {
         const alt = await fetchPage(`${origin}/contact-us`, { timeoutMs: FETCH_TIMEOUT });
-        return alt.ok ? parsePage(alt.html, alt.finalUrl, countryCode, true) : null;
+        if (!alt.ok) return null;
+        htmls.push(alt.html);
+        return parsePage(alt.html, alt.finalUrl, countryCode, true);
       }
-      return page.ok ? parsePage(page.html, page.finalUrl, countryCode, true) : null;
+      if (!page.ok) return null;
+      htmls.push(page.html);
+      return parsePage(page.html, page.finalUrl, countryCode, true);
     }),
   );
 
   const all = [homeContacts, ...extra.filter((x): x is PageContacts => !!x)];
+  const siteCheck = checkSite(
+    { htmls, texts: all.map((c) => `${c.title}. ${c.text}`), links: all.flatMap((c) => c.links) },
+    host.replace(/^www\./, ""),
+  );
   const emails = [...new Set(all.flatMap((c) => c.emails))].slice(0, 10);
   const phones = [...new Set(all.flatMap((c) => c.phones))];
   const whatsapp = all.map((c) => c.whatsapp).find(Boolean) ?? null;
@@ -72,6 +82,7 @@ export async function enrichOne(
   const firstPhone = lead.phone_normalized ? null : phones[0] ?? null;
   const clip = (t: string, n: number) => t.replace(/\s+/g, " ").trim().slice(0, n);
   const siteText = [
+    formatSiteCheck(siteCheck),
     clip(`${homeContacts.title}. ${homeContacts.text}`, 2500),
     ...extra.filter((x): x is PageContacts => !!x).map((c) => clip(`${c.title}. ${c.text}`, 1000)),
   ].join("\n\n");

@@ -263,7 +263,13 @@ Scoring guide:
 - 60 to 79: fits the profile but evidence is thin.
 - 40 to 59: unclear what they are, or partly outside the profile.
 - 0 to 39: not a fit (schools, universities, large chains with their own app, directories, articles, job posts, unrelated businesses, or closed).
-Judge only from the data given. Never assume facts that are not there.`;
+Judge only from the data given. Never assume facts that are not there.
+
+The website text may start with a "Site check" line, found by reading the site's code and links:
+- "already uses" lists LMS platforms, their own app or a student portal. Anyone with one of these already has a system: set already_has_lms to true and score low.
+- "signs of need" lists stopgap tools (WhatsApp groups, Google Forms, Zoom links, Google Classroom, manual fee payments). These are the strongest signs they need an LMS.
+- "branches" is how many branches the site claims. Four or more means a chain: score low.
+- "asks not to be sold to" means score 0.`;
 
 export async function qualifyLead(input: {
   icp: string;
