@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, Checkbox, Input, NativeSelect, Progress, Skeleton, Textarea } from "@/components/ui/primitives";
 import { ContactIcons, EmptyState, ErrorState, LeadAvatar, ScoreBadge } from "@/components/leads/lead-bits";
 import { useLeadChanges, useLeadDrawer } from "@/components/leads/lead-drawer";
+import { ReplyActions } from "@/components/leads/reply-actions";
 import { api, ApiError } from "@/lib/client-api";
-import { CHANNEL_LABEL, type OutreachChannel, type Socials } from "@/lib/constants";
+import { CHANNEL_LABEL, type LeadStatus, type OutreachChannel, type Socials } from "@/lib/constants";
 import type { Lead } from "@/lib/lead-types";
 import { cn, formatNumber, todayISO, waLink } from "@/lib/utils";
 
@@ -612,9 +613,12 @@ function ItemList({ items, tab, onChanged }: { items: Item[]; tab: Tab; onChange
             <LeadLine lead={it.lead} item={it} />
           </div>
           {tab === "sent" ? (
-            <span className="max-w-md truncate text-[11px] text-muted-foreground" title={it.body ?? ""}>
-              {it.sent_at && new Date(it.sent_at).toLocaleDateString()} · {it.body}
-            </span>
+            <>
+              <span className="max-w-sm truncate text-[11px] text-muted-foreground" title={it.body ?? ""}>
+                {it.sent_at && new Date(it.sent_at).toLocaleDateString()} · {it.body}
+              </span>
+              {it.lead && <ReplyActions leadId={it.lead.id} leadName={it.lead.name} status={it.lead.status as LeadStatus} onDone={onChanged} />}
+            </>
           ) : (
             <>
               <span className="text-[11px] tabular text-muted-foreground">Due {it.due_date}</span>

@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/app-shell";
 import { Input, Skeleton } from "@/components/ui/primitives";
 import { ContactIcons, ErrorState, LeadAvatar } from "@/components/leads/lead-bits";
 import { useLeadChanges, useLeadDrawer } from "@/components/leads/lead-drawer";
+import { ReplyActions } from "@/components/leads/reply-actions";
 import { api } from "@/lib/client-api";
 import { LEAD_STATUSES, type LeadStatus, type Socials } from "@/lib/constants";
 import { cn, formatNumber, todayISO } from "@/lib/utils";
@@ -44,7 +45,7 @@ interface Column {
   leads: Card[];
 }
 
-function LeadCard({ lead, overlay }: { lead: Card; overlay?: boolean }) {
+function LeadCard({ lead, overlay, onChanged }: { lead: Card; overlay?: boolean; onChanged?: () => void }) {
   const due = lead.next_follow_up && lead.next_follow_up <= todayISO();
   return (
     <div className={cn("rounded-md border bg-card p-2.5 text-xs shadow-xs", overlay && "rotate-2 shadow-xl ring-2 ring-primary/40")}>
@@ -64,15 +65,18 @@ function LeadCard({ lead, overlay }: { lead: Card; overlay?: boolean }) {
           </span>
         )}
       </div>
+      {!overlay && lead.status === "contacted" && (
+        <ReplyActions compact leadId={lead.id} leadName={lead.name} status={lead.status} onDone={onChanged} className="mt-2 border-t pt-2" />
+      )}
     </div>
   );
 }
 
-function DraggableCard({ lead, onOpen }: { lead: Card; onOpen: () => void }) {
+function DraggableCard({ lead, onOpen, onChanged }: { lead: Card; onOpen: () => void; onChanged?: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: lead.id, data: { lead } });
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen} className={cn("cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-30")}>
-      <LeadCard lead={lead} />
+      <LeadCard lead={lead} onChanged={onChanged} />
     </div>
   );
 }
@@ -177,7 +181,7 @@ export function PipelineView() {
               {columns.map((col) => (
                 <DroppableColumn key={col.status} column={col}>
                   {col.leads.map((l) => (
-                    <DraggableCard key={l.id} lead={l} onOpen={() => openLead(l.id)} />
+                    <DraggableCard key={l.id} lead={l} onOpen={() => openLead(l.id)} onChanged={load} />
                   ))}
                   {col.total > col.leads.length && (
                     <p className="py-1 text-center text-[11px] text-muted-foreground">
