@@ -1,5 +1,6 @@
 "use client";
 
+import { ReplyActions } from "@/components/leads/reply-actions";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -241,6 +242,18 @@ function LeadDetail({
             </SheetDescription>
           </div>
         </div>
+
+        <ReplyActions
+          leadId={lead.id}
+          leadName={lead.name}
+          status={lead.status}
+          compact
+          className="mt-3"
+          onDone={async (l) => {
+            if (l) onChanged(l);
+            await load();
+          }}
+        />
 
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="grid gap-1">
