@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
 import { qualifyLead, type Qualification } from "@/lib/ai";
 import { getSettings, type AppSettings } from "@/lib/settings";
+import { readSiteCheck, type SiteCheck } from "@/lib/site-check";
 
 /**
  * Lead qualification. Runs after enrichment, a few leads per call, using the
@@ -67,12 +68,68 @@ export async function pickEmail(emails: string[], leadDomain: string | null): Pr
 const REJECT_CATEGORIES = new Set(["school", "university", "directory_or_listing", "article_or_job_post", "unrelated"]);
 
 /** Hard rules applied on top of Claude's score, so some leads can never slip through. */
+/** Stopgap tools that show an academy is running classes without a proper system. */
+const STOPGAP_NEEDS = new Set(["WhatsApp groups", "Google Forms", "Zoom links", "Google Classroom", "Google Sheets", "Manual fee payments", "Recorded lectures"]);
+
+/** How big a "lots of Google reviews" academy is before it is probably too large to need us. */
+const LARGE_REVIEW_COUNT = 800;
+
 export function applyRules(
   q: Qualification,
-  ctx: { hasChannel: boolean; settings: Pick<AppSettings, "qualify_threshold" | "maybe_threshold"> },
+  ctx: {
+    hasChannel: boolean;
+    settings: Pick<AppSettings, "qualify_threshold" | "maybe_threshold">;
+    site?: SiteCheck | null;
+    hasWebsite?: boolean;
+    reviewCount?: number | null;
+  },
 ): { score: number; reason: string; status: "qualified" | "maybe" | "rejected" } {
   let score = q.score;
   const notes: string[] = [];
+  const site = ctx.site;
+  let blocked = false;
+
+  if (site?.noSolicitation) {
+    score = 0;
+    blocked = true;
+    notes.push("Their site asks not to be sold to");
+  }
+  const platforms = site?.systems.filter((s) => !s.startsWith("Student portal") && s !== "Student or parent login") ?? [];
+  if (platforms.length) {
+    score = Math.min(score, 30);
+    blocked = true;
+    notes.push(`Already uses ${platforms.join(", ")}`);
+  }
+  const portal = site?.systems.find((s) => s.startsWith("Student portal"));
+  if (portal) {
+    score = Math.min(score, 35);
+    blocked = true;
+    notes.push(`Already has a ${portal.charAt(0).toLowerCase()}${portal.slice(1)}`);
+  } else if (site?.systems.includes("Student or parent login")) {
+    score = Math.min(score, 50);
+    blocked = true;
+    notes.push("Site links to a student or parent login, check what they use");
+  }
+  if (site?.branches && site.branches >= 4) {
+    score = Math.min(score, 35);
+    blocked = true;
+    notes.push(`Says it has ${site.branches} branches`);
+  }
+  if ((ctx.reviewCount ?? 0) >= LARGE_REVIEW_COUNT) {
+    score = Math.min(score, 55);
+    blocked = true;
+    notes.push(`${ctx.reviewCount} Google reviews, probably too big`);
+  }
+  if (ctx.hasWebsite === false) {
+    score = Math.min(score, 65);
+    notes.push("No website to check, review by hand");
+  }
+  // Running classes on stopgap tools is the clearest sign they need this
+  const stopgaps = site?.needs.filter((n) => STOPGAP_NEEDS.has(n)) ?? [];
+  if (!blocked && stopgaps.length && score >= 55 && !REJECT_CATEGORIES.has(q.category) && q.already_has_lms !== true) {
+    score = Math.min(100, score + Math.min(10, stopgaps.length * 5));
+    notes.push(`Runs on ${stopgaps.join(", ")}`);
+  }
   if (REJECT_CATEGORIES.has(q.category)) {
     score = Math.min(score, 15);
     notes.push(`Not a fit: ${q.category.replace(/_/g, " ")}`);
@@ -121,7 +178,8 @@ async function qualifyOne(supabase: SupabaseClient<Database>, lead: LeadRow, set
       socials,
     },
   });
-  const r = applyRules(q, { hasChannel, settings });
+  const site = readSiteCheck(lead.site_text);
+  const r = applyRules(q, { hasChannel, settings, site, hasWebsite: !!lead.website, reviewCount: lead.review_count });
 
   const { error } = await supabase
     .from("leads")
@@ -131,7 +189,7 @@ async function qualifyOne(supabase: SupabaseClient<Database>, lead: LeadRow, set
       qualify_reason: r.reason,
       qualify_category: q.category,
       qualify_size: q.size,
-      qualify_signals: q.needs_signals.slice(0, 6),
+      qualify_signals: [...new Set([...(site?.needs ?? []), ...q.needs_signals])].slice(0, 8),
       qualified_at: new Date().toISOString(),
       primary_email: email,
       email_quality: quality,
